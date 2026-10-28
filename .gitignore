@@ -4,8 +4,6 @@ __pycache__/
 
 # Large models (run models/_downloads/* to get these)
 *.pt
-*.pth
-*.tflite
 
-# DEIMv2 Repo (cloned with deimv2_download.sh)
-models/DEIMv2
+# Data path (get with plantdoc_download.sh)
+data/
