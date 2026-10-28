@@ -11,33 +11,27 @@ uv sync
 
 2. Download models
 ```
-uv run models/_downloads/yolo_download.py
-bash models/_downloads/deimv2_download.sh # This one takes a while
-uv run models/_downloads/mediapipe_download.py
+uv run model_downloads.py
+```
+
+3. Download dataset
+```
+bash dataset_download.sh
 ```
 
 3. Inference test
 ```
-uv run models/_inference/yolo_inference.py
-uv run models/_inference/deimv2_pico_inference.py
-uv run models/_inference/deimv2_nano_inference.py
-uv run models/_inference/mediapipe_inference.py
+uv run inference_test.py
 ```
 
 ## Models Used
-|          |YOLO26n|DEIMV2 (Pico)|DEIMV2 (Nano)|SSD MobileNetV2                                          |
-|----------|-------|-------------|-------------|---------------------------------------------------------|
-|Parameters|2.4M   |1.5M         |3.5M         |2.7M                                                     |
+|                     |EfficientNet-Lite0|MobileNetV2|MobileNetV3-Small|MobileNetV3-Large|MobileNetV4-Conv-Small|
+|---------------------|------------------|-----------|-----------------|-----------------|----------------------|
+|Parameters (ImageNet)|4.65M             |3.5M       |2.54M            |5.48M            |3.77M                 |
+
+Note, number of parameters will likely significantly decrease on retraining since there will be less classes to predict.
 
 ## Helpful Reference Docs
-[YOLO Retraining](https://docs.ultralytics.com/modes/train)
+[PyTorch Transfer Learning](https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial)
 
-[YOLO Inference](https://docs.ultralytics.com/modes/predict)
-
-[DEIMv2 Repo](https://github.com/Intellindust-AI-Lab/DEIMv2) (Also in the project at models/DEIMv2 since it's needed for setup)
-
-[MediaPipe SSD MobileNetV2 Inference](https://developers.google.com/edge/mediapipe/solutions/vision/object_detector/python)
-
-[MediaPipe Model List](https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector) (We can always choose a different model/method instead of MobileNetV2 if we need to for any reason)
-
-[Retraining with MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/customization/object_detector)
+[timm Retraining](https://timm.fast.ai/training)
