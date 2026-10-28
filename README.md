@@ -2,7 +2,7 @@
 
 ## Setup
 
-Make sure you have uv and git installed.
+Make sure you have uv and git installed. You'll also need a kaggle API token and unar or yz set up for the initial download (or I can just send you the data).
 
 1. Install environment
 ```
@@ -14,14 +14,19 @@ uv sync
 uv run model_downloads.py
 ```
 
-3. Download dataset
-```
-bash dataset_download.sh
-```
-
 3. Inference test
 ```
 uv run inference_test.py
+```
+
+4. Download datasets
+```
+bash dataset_download.sh   # This will take a very long time
+```
+
+5. Combine datasets
+```
+uv run combine_data.py
 ```
 
 ## Models Used
