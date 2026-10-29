@@ -9,34 +9,28 @@ Make sure you have uv and git installed. You'll also need a kaggle API token and
 uv sync
 ```
 
-2. Download models
+2. Download datasets
 ```
-uv run model_downloads.py
-```
-
-3. Inference test
-```
-uv run inference_test.py
+bash dataset_download.sh   # This will take a very long time and might need some debugging depending on what you do or don't have installed
 ```
 
-4. Download datasets
-```
-bash dataset_download.sh   # This will take a very long time
-```
-
-5. Combine datasets
+3. Combine datasets
 ```
 uv run combine_data.py
 ```
 
 ## Models Used
-|                     |EfficientNet-Lite0|MobileNetV2|MobileNetV3-Small|MobileNetV3-Large|MobileNetV4-Conv-Small|
-|---------------------|------------------|-----------|-----------------|-----------------|----------------------|
-|Parameters (ImageNet)|4.65M             |3.5M       |2.54M            |5.48M            |3.77M                 |
+|                                  |MobileNet|MobileNetV2|EfficientNetB0|EfficientNetV2B0|
+|----------------------------------|---------|-----------|--------------|----------------|
+|Parameters                        |4.3M     |3.5M       |5.3M          |7.2M            |
+|Depth                             |55       |105        |132           |?               |
+|Time (ms) per inference step (CPU)|22.6     |25.9       |46.0          |?               |
 
-Note, number of parameters will likely significantly decrease on retraining since there will be less classes to predict.
+If there's a ? it's bc it's not listed on the keras website for some reason.
+
+Note, this will definitely decrease on retraining since there'll be a lot less classes for us compared to ImageNet.
 
 ## Helpful Reference Docs
-[PyTorch Transfer Learning](https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial)
+[Retraining Keras](https://keras.io/guides/transfer_learning/)
 
-[timm Retraining](https://timm.fast.ai/training)
+[Retraining Tensorflow](https://www.tensorflow.org/tutorials/images/transfer_learning)
