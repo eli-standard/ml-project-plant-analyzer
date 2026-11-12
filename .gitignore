@@ -5,5 +5,19 @@ __pycache__/
 # Data path (get with plantdoc_download.sh)
 data/
 
-# Model path
-models/
+# Training checkpoints at repo root (android asset models are tracked)
+/models/
+
+# Android / Gradle
+android/.gradle/
+android/**/build/
+android/local.properties
+android/.idea/
+android/**/captures/
+android/**/.cxx/
+android/*.iml
+android/**/*.iml
+
+# OS / editor
+.DS_Store
+Thumbs.db
