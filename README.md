@@ -30,6 +30,19 @@ If there's a ? it's bc it's not listed on the keras website for some reason.
 
 Note, this will definitely decrease on retraining since there'll be a lot less classes for us compared to ImageNet.
 
+## Mobile benchmark (Android / LiteRT)
+
+On-device benchmarking lives in [`android/`](android/). It uses **LiteRT 2.3.2** (bundled) to load the four `.tflite` models, run plant-image inference on an emulator/device, and export latency / memory metrics.
+
+1. Open the `android/` folder in Android Studio (the directory that contains `settings.gradle.kts`).
+2. Sync Gradle, start a Pixel AVD (Android 15, 2 GB RAM, 2 cores is the baseline), and run the app.
+3. Follow [`android/BENCHMARK_PROCEDURE.md`](android/BENCHMARK_PROCEDURE.md) to record measurements and export CSV/JSON.
+4. Log AVD/host details in [`android/app/environment_config.md`](android/app/environment_config.md).
+5. Optional offline FLOPs metadata:
+   ```
+   uv run python tools/measure_flops.py
+   ```
+
 ## Helpful Reference Docs
 [Retraining Keras](https://keras.io/guides/transfer_learning/)
 
