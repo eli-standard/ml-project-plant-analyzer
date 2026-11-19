@@ -2,7 +2,11 @@ package com.example.test.benchmark
 
 import android.content.Context
 import android.os.SystemClock
+import com.example.test.ml.EvalImageInventory
+import com.example.test.ml.EvalImageRef
+import com.example.test.ml.EvalImageStore
 import com.example.test.ml.ImagePreprocessor
+import com.example.test.ml.ImageSourceKind
 import com.example.test.ml.Labels
 import com.example.test.ml.LiteRtClassifier
 import com.example.test.ml.ModelSpec
@@ -11,12 +15,6 @@ import com.example.test.ml.argmax
 import com.example.test.ml.toPredictions
 import com.google.ai.edge.litert.Accelerator
 import java.io.File
-
-data class ImageCase(
-    val name: String,
-    val input: FloatArray,
-    val trueLabel: String? = null
-)
 
 data class ImagePredictionRow(
     val imageName: String,
@@ -34,6 +32,7 @@ data class BenchmarkResult(
     val warmupRuns: Int,
     val timedRuns: Int,
     val imageCount: Int,
+    val imageSource: String,
     val initTimeMs: Double,
     val firstInferenceMs: Double,
     val steadyStateMeanMs: Double,
@@ -52,39 +51,27 @@ data class BenchmarkResult(
 data class BenchmarkConfig(
     val warmupRuns: Int = 10,
     val timedRuns: Int = 50,
-    val accelerator: Accelerator = Accelerator.CPU
+    val accelerator: Accelerator = Accelerator.CPU,
+    val maxImagesPerClass: Int = 50,
+    /** How many preprocessed tensors to keep for latency loops (not full dataset). */
+    val latencyPoolSize: Int = 8
 )
 
 class BenchmarkRunner(
     private val context: Context
 ) {
-    fun listBundledImages(): List<String> {
-        val root = "test_images"
-        val names = context.assets.list(root)?.toList().orEmpty()
-        return names
-            .filter { it.lowercase().endsWith(".jpg") || it.lowercase().endsWith(".jpeg") || it.lowercase().endsWith(".png") }
-            .map { "$root/$it" }
-    }
+    fun plantEvalPath(): String = EvalImageStore.plantEvalDir(context).absolutePath
 
-    fun prepareAssetImages(spec: ModelSpec, assetPaths: List<String>): List<ImageCase> {
-        return assetPaths.map { path ->
-            val bitmap = ImagePreprocessor.loadBitmap(context, path)
-            val input = ImagePreprocessor.toModelInput(bitmap, spec)
-            bitmap.recycle()
-            ImageCase(
-                name = path.substringAfterLast('/'),
-                input = input,
-                trueLabel = null
-            )
-        }
-    }
+    fun listEvalImages(maxPerClass: Int = 0): EvalImageInventory =
+        EvalImageStore.listImages(context, maxPerClass)
 
     fun run(
         spec: ModelSpec,
-        images: List<ImageCase>,
-        config: BenchmarkConfig = BenchmarkConfig()
+        refs: List<EvalImageRef>,
+        config: BenchmarkConfig = BenchmarkConfig(),
+        imageSource: ImageSourceKind = ImageSourceKind.ASSETS
     ): BenchmarkResult {
-        require(images.isNotEmpty()) { "At least one image is required" }
+        require(refs.isNotEmpty()) { "At least one image is required" }
         val labels = Labels.load(context)
         val modelSize = assetSizeBytes(spec.assetPath)
 
@@ -96,6 +83,8 @@ class BenchmarkRunner(
             peakPss = maxOf(peakPss, sample.totalPssMb)
             peakJava = maxOf(peakJava, sample.javaUsedMb)
             peakNative = maxOf(peakNative, sample.nativeHeapMb)
+            // Nudge GC between heavy phases on constrained emulators.
+            System.gc()
         }
 
         trackMemory()
@@ -105,43 +94,53 @@ class BenchmarkRunner(
         trackMemory()
 
         try {
-            val primary = images.first()
+            // Small pool only for latency timing — avoids holding hundreds of ~600KB tensors.
+            val poolSize = minOf(config.latencyPoolSize, refs.size).coerceAtLeast(1)
+            val latencyPool = ArrayList<FloatArray>(poolSize)
+            for (i in 0 until poolSize) {
+                latencyPool += loadInput(spec, refs[i])
+            }
+            trackMemory()
 
             val firstStart = SystemClock.elapsedRealtimeNanos()
-            val firstOutput = classifier.infer(primary.input)
+            val firstOutput = classifier.infer(latencyPool[0])
             val firstEnd = SystemClock.elapsedRealtimeNanos()
             trackMemory()
 
             repeat(config.warmupRuns) {
-                classifier.infer(images[it % images.size].input)
-                if (it % 5 == 0) trackMemory()
+                classifier.infer(latencyPool[it % latencyPool.size])
             }
 
             val latencySamples = ArrayList<Long>(config.timedRuns)
             repeat(config.timedRuns) { i ->
-                val input = images[i % images.size].input
+                val input = latencyPool[i % latencyPool.size]
                 val start = SystemClock.elapsedRealtimeNanos()
                 classifier.infer(input)
                 val end = SystemClock.elapsedRealtimeNanos()
                 latencySamples += (end - start)
-                if (i % 5 == 0) trackMemory()
             }
             trackMemory()
 
-            val predictionRows = images.map { case ->
-                val logits = classifier.infer(case.input)
+            // Accuracy: one image at a time (decode -> infer -> drop).
+            val predictionRows = ArrayList<ImagePredictionRow>(refs.size)
+            refs.forEachIndexed { index, ref ->
+                val input = loadInput(spec, ref)
+                val logits = classifier.infer(input)
                 val top = logits.toPredictions(labels, topK = 1).first()
-                val correct = case.trueLabel?.let { trueLabel ->
+                val correct = ref.trueLabel?.let { trueLabel ->
                     trueLabel.equals(top.label, ignoreCase = true) ||
                         trueLabel.equals(labels.getOrNull(logits.argmax()), ignoreCase = true)
                 }
-                ImagePredictionRow(
-                    imageName = case.name,
+                predictionRows += ImagePredictionRow(
+                    imageName = ref.displayName,
                     predictedLabel = top.label,
                     confidence = top.confidence,
-                    trueLabel = case.trueLabel,
+                    trueLabel = ref.trueLabel,
                     correct = correct
                 )
+                if (index % 10 == 0) {
+                    trackMemory()
+                }
             }
 
             val labeled = predictionRows.filter { it.correct != null }
@@ -158,7 +157,8 @@ class BenchmarkRunner(
                 accelerator = config.accelerator.name,
                 warmupRuns = config.warmupRuns,
                 timedRuns = config.timedRuns,
-                imageCount = images.size,
+                imageCount = refs.size,
+                imageSource = imageSource.name,
                 initTimeMs = (initEnd - initStart) / 1_000_000.0,
                 firstInferenceMs = (firstEnd - firstStart) / 1_000_000.0,
                 steadyStateMeanMs = MetricsCalculator.meanMs(latencySamples),
@@ -175,6 +175,16 @@ class BenchmarkRunner(
             )
         } finally {
             classifier.close()
+            System.gc()
+        }
+    }
+
+    private fun loadInput(spec: ModelSpec, ref: EvalImageRef): FloatArray {
+        val bitmap = ImagePreprocessor.loadBitmap(context, ref, targetSize = spec.inputSize)
+        return try {
+            ImagePreprocessor.toModelInput(bitmap, spec)
+        } finally {
+            bitmap.recycle()
         }
     }
 

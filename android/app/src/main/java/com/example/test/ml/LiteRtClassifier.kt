@@ -53,15 +53,15 @@ class LiteRtClassifier(
     companion object {
         val sharedEnvironment: Environment by lazy { Environment.create() }
 
-        fun stageModelAsset(context: Context, assetPath: String, version: String = "v1"): File {
-            val fileName = assetPath.substringAfterLast('/')
-            val staged = File(context.noBackupFilesDir, "$version-$fileName")
+        fun stageModelAsset(context: Context, assetPath: String, version: String = "v2"): File {
+            // Include full asset path so tuned/ and minimal/ files with the same name
+            // do not collide in the on-device cache.
+            val safeName = assetPath.replace('/', '_')
+            val staged = File(context.noBackupFilesDir, "$version-$safeName")
             if (!staged.isFile) {
-                context.noBackupFilesDir.listFiles()?.forEach { existing ->
-                    if (existing.name.endsWith("-$fileName") && existing != staged) {
-                        existing.delete()
-                    }
-                }
+                // Drop legacy filename-only cache (v1-<basename>) that collided across variants.
+                val basename = assetPath.substringAfterLast('/')
+                File(context.noBackupFilesDir, "v1-$basename").takeIf { it.isFile }?.delete()
                 val tmp = File("${staged.path}.tmp")
                 context.assets.open(assetPath).use { input ->
                     tmp.outputStream().use { output -> input.copyTo(output) }

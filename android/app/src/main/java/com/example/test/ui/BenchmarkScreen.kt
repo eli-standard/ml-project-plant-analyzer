@@ -33,9 +33,12 @@ fun BenchmarkScreen(
     onToggleModel: (String) -> Unit,
     onWarmupChange: (Int) -> Unit,
     onTimedChange: (Int) -> Unit,
+    onMaxPerClassChange: (Int) -> Unit,
     onGpuChange: (Boolean) -> Unit,
+    onRefreshImages: () -> Unit,
     onRun: () -> Unit,
     onExport: () -> Unit,
+    onShare: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -47,9 +50,25 @@ fun BenchmarkScreen(
     ) {
         Text("Plant Disease LiteRT Benchmark", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Bundled images: ${state.bundledImageCount}  ·  CPU by default for emulator/old-device comparison",
+            "Source: ${state.imageSourceLabel}",
             style = MaterialTheme.typography.bodyMedium
         )
+        Text(
+            "Images: ${state.imageCount}  ·  labeled: ${state.labeledImageCount}  ·  CPU default",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Text(
+            "PlantEval path:\n${state.plantEvalPath}",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            "Prefer adb-pushed PlantEval/<class>/*.jpg. Bundled assets are only a fallback smoke set.",
+            style = MaterialTheme.typography.bodySmall
+        )
+
+        OutlinedButton(onClick = onRefreshImages, enabled = !state.running) {
+            Text("Refresh image list")
+        }
 
         Text("Models", style = MaterialTheme.typography.titleMedium)
         state.models.forEach { model ->
@@ -78,6 +97,15 @@ fun BenchmarkScreen(
             steps = 98
         )
 
+        val maxLabel = if (state.maxImagesPerClass == 0) "all" else state.maxImagesPerClass.toString()
+        Text("Max images per class: $maxLabel (0 = all)")
+        Slider(
+            value = state.maxImagesPerClass.toFloat(),
+            onValueChange = { onMaxPerClassChange(it.toInt()) },
+            valueRange = 0f..200f,
+            steps = 199
+        )
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilterChip(
                 selected = !state.useGpu,
@@ -100,7 +128,13 @@ fun BenchmarkScreen(
                 onClick = onExport,
                 enabled = state.results.isNotEmpty() && !state.running
             ) {
-                Text("Export CSV/JSON")
+                Text("Export + Share")
+            }
+            OutlinedButton(
+                onClick = onShare,
+                enabled = state.exportPath != null && !state.running
+            ) {
+                Text("Share again")
             }
         }
 
@@ -141,6 +175,7 @@ private fun ResultCard(result: BenchmarkResult) {
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(result.modelDisplayName, style = MaterialTheme.typography.titleSmall)
+        Mono("source=${result.imageSource}")
         Mono("size_mb=${"%.2f".format(result.modelSizeBytes / (1024.0 * 1024.0))}")
         Mono("init_ms=${"%.2f".format(result.initTimeMs)}")
         Mono("first_ms=${"%.2f".format(result.firstInferenceMs)}")
