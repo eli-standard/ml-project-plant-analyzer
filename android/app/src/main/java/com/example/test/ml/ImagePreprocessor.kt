@@ -4,19 +4,53 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import java.io.File
 import java.io.InputStream
 
 object ImagePreprocessor {
-    fun loadBitmap(context: Context, assetPath: String): Bitmap {
+    fun loadBitmap(context: Context, assetPath: String, targetSize: Int = 224): Bitmap {
+        // Bounds pass
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, bounds) }
+        val sample = sampleSizeFor(bounds.outWidth, bounds.outHeight, targetSize)
         context.assets.open(assetPath).use { stream ->
-            return decodeBitmap(stream)
+            return decodeBitmap(stream, sample)
         }
     }
 
-    fun loadBitmap(context: Context, uri: Uri): Bitmap {
+    fun loadBitmap(file: File, targetSize: Int = 224): Bitmap {
+        require(file.isFile) { "Missing image file: ${file.absolutePath}" }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val sample = sampleSizeFor(bounds.outWidth, bounds.outHeight, targetSize)
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return requireNotNull(BitmapFactory.decodeFile(file.absolutePath, options)) {
+            "Failed to decode ${file.absolutePath}"
+        }
+    }
+
+    fun loadBitmap(context: Context, ref: EvalImageRef, targetSize: Int = 224): Bitmap {
+        val path = ref.filePath
+        if (path != null) {
+            return loadBitmap(File(path), targetSize)
+        }
+        val asset = requireNotNull(ref.assetPath) { "EvalImageRef has no path: ${ref.displayName}" }
+        return loadBitmap(context, asset, targetSize)
+    }
+
+    fun loadBitmap(context: Context, uri: Uri, targetSize: Int = 224): Bitmap {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri).use { stream ->
             requireNotNull(stream) { "Unable to open $uri" }
-            return decodeBitmap(stream)
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+        val sample = sampleSizeFor(bounds.outWidth, bounds.outHeight, targetSize)
+        context.contentResolver.openInputStream(uri).use { stream ->
+            requireNotNull(stream) { "Unable to open $uri" }
+            return decodeBitmap(stream, sample)
         }
     }
 
@@ -51,8 +85,18 @@ object ImagePreprocessor {
         return out
     }
 
-    private fun decodeBitmap(stream: InputStream): Bitmap {
+    private fun sampleSizeFor(width: Int, height: Int, target: Int): Int {
+        if (width <= 0 || height <= 0) return 1
+        var sample = 1
+        while (width / (sample * 2) >= target && height / (sample * 2) >= target) {
+            sample *= 2
+        }
+        return sample.coerceAtLeast(1)
+    }
+
+    private fun decodeBitmap(stream: InputStream, sampleSize: Int): Bitmap {
         val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         return requireNotNull(BitmapFactory.decodeStream(stream, null, options)) {

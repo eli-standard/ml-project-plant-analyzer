@@ -45,11 +45,46 @@ uv run python tools/measure_flops.py
 
 Paste the printed FLOPs / parameter counts into your comparison sheet next to model size.
 
-## 3. Images and optional accuracy labels
+## 3. Images and accuracy labels (use full Test_Datasets via adb)
 
-- Smoke-test images live in `app/src/main/assets/test_images/`.
-- Add more `.jpg` / `.png` files there and rebuild, or push files with `adb` and extend the app later for gallery picks.
-- Labels are **optional**. To score top-1 accuracy in a future labeled run, name files or provide a CSV `image,label` matching `labels.txt` class names. Unlabeled runs still export predictions for offline scoring.
+The APK only ships a small smoke-test set. For real accuracy runs, feed images from device storage:
+
+### One-time prep on your PC
+
+#### A) In-distribution check (original training data) — do this first
+Uses a validation-style split from `data/combined` (same seed/split idea as `retraining.ipynb`).
+
+```powershell
+cd C:\Users\ellis\AndroidStudioProjects\ml-project-plant-analyzer
+# point --source at YOUR data/combined path
+python tools/prepare_plant_eval_from_combined.py --source "PATH\TO\data\combined" --clean
+# optional smaller run: add --limit 50
+powershell -File android/scripts/push_plant_eval.ps1
+```
+
+In the app: **Refresh image list** → should show all 15 class folders and much higher accuracy if export/preprocess are correct.
+
+#### B) External generalization (`Test_Datasets`)
+1. Locate `Test_Datasets/` (may be in a different clone than the Android Studio project), e.g.
+   `C:\Users\ellis\OneDrive\Documents\GitHub\ml-project-plant-analyzer\Test_Datasets`
+2. Build PlantEval from the external set:
+   ```powershell
+   python tools/prepare_plant_eval.py --source "C:\Users\ellis\OneDrive\Documents\GitHub\ml-project-plant-analyzer\Test_Datasets" --clean
+   powershell -File android/scripts/push_plant_eval.ps1
+   ```
+
+3. Install/run the app once on the emulator before the first push (creates the app files directory).
+4. Push images (no runtime storage permission needed):
+   ```powershell
+   powershell -File android/scripts/push_plant_eval.ps1
+   ```
+5. In the app, tap **Refresh image list**. Source should show **Device PlantEval**.
+
+### How the app picks images
+1. Prefer `.../files/PlantEval/<class_name>/*.jpg` on device
+2. Else fall back to bundled `assets/test_images/<class_name>/`
+
+Folder names must match `labels.txt`. Use **Max images per class** in the UI (default 50; `0` = all) so full-dataset accuracy runs stay practical on the emulator.
 
 `labels.txt` class order matches Keras `image_dataset_from_directory` alphabetical folders:
 

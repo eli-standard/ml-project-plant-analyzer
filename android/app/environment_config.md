@@ -24,7 +24,15 @@ Fill this in for every benchmark session so results stay reproducible.
 
 ## Models under test
 
-- `models/mobilenet_1.00_224.tflite`
-- `models/mobilenetv2_1.00_224.tflite`
-- `models/efficientnetb0.tflite`
-- `models/efficientnetv2-b0.tflite`
+Tuned + minimal variants of each architecture:
+
+- `models/tuned/mobilenet_1.00_224.tflite`
+- `models/minimal/mobilenet_1.00_224.tflite`
+- `models/tuned/mobilenetv2_1.00_224.tflite`
+- `models/minimal/mobilenetv2_1.00_224.tflite`
+- `models/tuned/efficientnetb0.tflite`
+- `models/minimal/efficientnetb0.tflite`
+- `models/tuned/efficientnetv2-b0.tflite`
+- `models/minimal/efficientnetv2-b0.tflite`
+
+Labeled eval images: `assets/test_images/<class_name>/` (subset mapped from repo `Test_Datasets/`).

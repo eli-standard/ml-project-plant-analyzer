@@ -30,6 +30,7 @@ object ResultsExporter {
             "warmup_runs",
             "timed_runs",
             "image_count",
+            "image_source",
             "init_ms",
             "first_inference_ms",
             "steady_state_mean_ms",
@@ -51,6 +52,7 @@ object ResultsExporter {
                 r.warmupRuns,
                 r.timedRuns,
                 r.imageCount,
+                r.imageSource,
                 "%.3f".format(r.initTimeMs),
                 "%.3f".format(r.firstInferenceMs),
                 "%.3f".format(r.steadyStateMeanMs),
@@ -101,6 +103,7 @@ object ResultsExporter {
                     .put("warmupRuns", r.warmupRuns)
                     .put("timedRuns", r.timedRuns)
                     .put("imageCount", r.imageCount)
+                    .put("imageSource", r.imageSource)
                     .put("initTimeMs", r.initTimeMs)
                     .put("firstInferenceMs", r.firstInferenceMs)
                     .put("steadyStateMeanMs", r.steadyStateMeanMs)

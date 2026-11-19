@@ -8,6 +8,12 @@ data/
 # Training checkpoints at repo root (android asset models are tracked)
 /models/
 
+# Prepared on-device eval tree (generated locally, pushed via adb)
+/PlantEval/
+
+# Pulled benchmark CSVs/JSON from emulator
+/benchmark_results/
+
 # Android / Gradle
 android/.gradle/
 android/**/build/
@@ -21,3 +27,7 @@ android/**/*.iml
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# IDE
+.idea/
+
